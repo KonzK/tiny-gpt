@@ -32,13 +32,17 @@ train_data = data[:n]
 val_data = data[n:]
 # print(len(train_data), len(val_data))
 
+batch_size = 4
 block_size = 8
-start = torch.randint(len(train_data) - block_size, (1,)).item()
-x = train_data[start:start+block_size]
-y = train_data[start+1:start+block_size+1]
+start = torch.randint(len(train_data) - block_size, (batch_size,))
 
-for t in range(block_size):
-    front = x[:t+1]
-    back = y[t]
-    print(decode(front.tolist()), "->", decode([back]))
+x = [] 
+y = []
+for i in start:
+    x.append(train_data[i:i+block_size])
+    y.append(train_data[i+1:i+block_size+1])
 
+x = torch.stack(x)
+y = torch.stack(y)
+
+print(x, x.shape, y.shape)
