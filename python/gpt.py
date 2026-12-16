@@ -24,9 +24,20 @@ def decode(res: list):
     return s
 # print(decode(encode("hello")))
 
+# train test split
 data = torch.tensor(encode(text))
-# print(decode(data[:20].tolist()))
+
 n = int(0.9 * len(data))
 train_data = data[:n]
 val_data = data[n:]
-print(len(train_data), len(val_data))
+# print(len(train_data), len(val_data))
+
+block_size = 8
+x = train_data[:block_size]
+y = train_data[1:block_size+1]
+
+for t in range(block_size):
+    front = x[:t+1]
+    back = y[t]
+    print(decode(front.tolist()), "->", decode([back]))
+
