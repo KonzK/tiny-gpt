@@ -33,8 +33,9 @@ val_data = data[n:]
 # print(len(train_data), len(val_data))
 
 block_size = 8
-x = train_data[:block_size]
-y = train_data[1:block_size+1]
+start = torch.randint(len(train_data) - block_size, (1,)).item()
+x = train_data[start:start+block_size]
+y = train_data[start+1:start+block_size+1]
 
 for t in range(block_size):
     front = x[:t+1]
