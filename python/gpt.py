@@ -34,15 +34,20 @@ val_data = data[n:]
 
 batch_size = 4
 block_size = 8
-start = torch.randint(len(train_data) - block_size, (batch_size,))
 
-x = [] 
-y = []
-for i in start:
-    x.append(train_data[i:i+block_size])
-    y.append(train_data[i+1:i+block_size+1])
+def get_batch(source):
+    start = torch.randint(len(source) - block_size, (batch_size,))
+    x = [] 
+    y = []
+    for i in start:
+        x.append(source[i:i+block_size])
+        y.append(source[i+1:i+block_size+1])
+    x = torch.stack(x)
+    y = torch.stack(y)
+    return x, y
 
-x = torch.stack(x)
-y = torch.stack(y)
+x, y = get_batch(train_data)
+print(x.shape, y.shape)
 
-print(x, x.shape, y.shape)
+x, y = get_batch(val_data)
+print(x.shape, y.shape)
