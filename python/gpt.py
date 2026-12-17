@@ -61,3 +61,16 @@ for step in range(3001):
     optimizer.step() # single step nudge
     if step % 300 == 0:
         print(step, loss.item())
+
+current = 0
+output = []
+
+for i in range(500):
+    scores = table(torch.tensor(current))
+    odds = torch.softmax(scores, dim = 0)
+    random_id = torch.multinomial(odds, 1).item()
+    output.append(random_id)
+    current = random_id
+
+q_odds = torch.softmax(table.weight[char_to_id["q"]], dim = 0)
+print(q_odds[char_to_id["u"]].item())
