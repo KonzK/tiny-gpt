@@ -1,4 +1,6 @@
 import torch
+import torch.nn as nn
+import torch.nn.functional as F
 
 # tokenizer
 with open('data/input.txt', 'r', encoding = 'utf-8') as file:
@@ -46,8 +48,16 @@ def get_batch(source):
     y = torch.stack(y)
     return x, y
 
-x, y = get_batch(train_data)
-print(x.shape, y.shape)
+# x, y = get_batch(train_data)
+# print(x.shape, y.shape)
 
-x, y = get_batch(val_data)
-print(x.shape, y.shape)
+# x, y = get_batch(val_data)
+# print(x.shape, y.shape)
+
+vocab_size = len(chars)
+table = nn.Embedding(vocab_size, vocab_size)
+x, y = get_batch(train_data)
+scores = table(x)
+
+loss = F.cross_entropy(scores.view([batch_size*block_size,vocab_size]), y.view(batch_size*block_size))
+print(loss)
