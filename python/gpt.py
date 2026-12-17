@@ -34,7 +34,7 @@ train_data = data[:n]
 val_data = data[n:]
 # print(len(train_data), len(val_data))
 
-batch_size = 4
+batch_size = 32
 block_size = 8
 
 def get_batch(source):
@@ -48,16 +48,16 @@ def get_batch(source):
     y = torch.stack(y)
     return x, y
 
-# x, y = get_batch(train_data)
-# print(x.shape, y.shape)
-
-# x, y = get_batch(val_data)
-# print(x.shape, y.shape)
-
 vocab_size = len(chars)
 table = nn.Embedding(vocab_size, vocab_size)
-x, y = get_batch(train_data)
-scores = table(x)
+optimizer = torch.optim.AdamW(table.parameters(), lr = 0.01)
 
-loss = F.cross_entropy(scores.view([batch_size*block_size,vocab_size]), y.view(batch_size*block_size))
-print(loss)
+for step in range(3001):
+    x, y = get_batch(train_data)
+    scores = table(x)
+    loss = F.cross_entropy(scores.view([batch_size*block_size,vocab_size]), y.view(batch_size*block_size))
+    optimizer.zero_grad() #clear notes from last time
+    loss.backward() # work out which way to nudge each number
+    optimizer.step() # single step nudge
+    if step % 300 == 0:
+        print(step, loss.item())
