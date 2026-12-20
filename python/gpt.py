@@ -33,6 +33,7 @@ n = int(0.9 * len(data))
 train_data = data[:n]
 val_data = data[n:]
 
+device = "cuda"
 batch_size = 32
 block_size = 8
 vocab_size = len(chars)
@@ -47,7 +48,7 @@ def get_batch(source):
         y.append(source[i+1:i+block_size+1])
     x = torch.stack(x)
     y = torch.stack(y)
-    return x, y
+    return x.to(device), y.to(device)
 
 class Head(nn.Module):
     def __init__(self):
@@ -62,7 +63,7 @@ class Head(nn.Module):
         have = self.key(x)
         says = self.value(x)
 
-        allowed = torch.tril(torch.ones(T, T))
+        allowed = torch.tril(torch.ones(T, T, device = x.device))
         scores = looking @ have.transpose(-2, -1) / 8**0.5
         scores = scores.masked_fill(allowed == 0, float("-inf"))
         weights = torch.softmax(scores, dim = -1) 
@@ -73,6 +74,8 @@ class Head(nn.Module):
 class Block(nn.Module):
     def __init__(self):
         super().__init__()
+        self.norm1 = nn.LayerNorm(32)
+        self.norm2 = nn.LayerNorm(32)
         self.heads = nn.ModuleList([Head() for i in range(4)])
         self.think = nn.Sequential(
             nn.Linear(32, 128),
@@ -83,28 +86,29 @@ class Block(nn.Module):
     def forward(self, x):
         results = []
         for head in self.heads:
-            results.append(head(x))
+            results.append(head(self.norm1(x)))
         x = x + torch.cat(results, dim = -1)
-        x = x + self.think(x)
+        x = x + self.think(self.norm2(x))
         return x
 
 
 class Model(nn.Module):
     def __init__(self):
         super().__init__()
+        self.norm = nn.LayerNorm(32)
         self.emb = nn.Embedding(vocab_size, 32)
         self.pos = nn.Embedding(block_size, 32)
         self.blocks = nn.Sequential(Block(), Block(), Block())
         self.out = nn.Linear(32, vocab_size)
 
     def forward(self, ids):
-        T = ids.shape[-1]                        # letters per chunk, 8
-        spots = torch.arange(T)                  # 0, 1, 2, ... 7
-        x = self.emb(ids) + self.pos(spots)      # who it is + where it is
+        T = ids.shape[-1]                           # letters per chunk, 8
+        spots = torch.arange(T, device = ids.device)  # 0, 1, 2, ... 7
+        x = self.emb(ids) + self.pos(spots)         # who it is + where it is
         x = self.blocks(x)
-        return self.out(x)
+        return self.out(self.norm(x))
 
-model = Model()
+model = Model().to(device)
 optimizer = torch.optim.AdamW(model.parameters(), lr = 0.003)
 
 for step in range(3001):
@@ -129,7 +133,7 @@ print("val loss:", total / 200)
 output = [0]      # start with a line break
 
 for i in range(500):
-    recent = torch.tensor(output[-block_size:])   # up to the last 8 IDs
+    recent = torch.tensor(output[-block_size:], device = device)   # up to the last 8 IDs
     scores = model(recent)                        # one row of 65 per letter
     scores = scores[-1]                              # keep only the last row
     odds = torch.softmax(scores, dim = -1)
