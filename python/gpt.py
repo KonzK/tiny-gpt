@@ -36,6 +36,8 @@ val_data = data[n:]
 
 batch_size = 32
 block_size = 8
+vocab_size = len(chars)
+
 
 def get_batch(source):
     start = torch.randint(len(source) - block_size, (batch_size,))
@@ -69,30 +71,38 @@ class Head(nn.Module):
         return weights @ says
 
 
-vocab_size = len(chars)
-
-class Model(nn.Module):
+class Block(nn.Module):
     def __init__(self):
         super().__init__()
-        self.emb = nn.Embedding(vocab_size, 32)
-        self.pos = nn.Embedding(block_size, 32)
         self.heads = nn.ModuleList([Head() for i in range(4)])
         self.think = nn.Sequential(
             nn.Linear(32, 128),
             nn.ReLU(),
             nn.Linear(128, 32),
         )
+    
+    def forward(self, x):
+        results = []
+        for head in self.heads:
+            results.append(head(x))
+        x = torch.cat(results, dim=-1)
+        x = self.think(x)
+        return x
+
+
+class Model(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.emb = nn.Embedding(vocab_size, 32)
+        self.pos = nn.Embedding(block_size, 32)
+        self.block = Block()
         self.out = nn.Linear(32, vocab_size)
 
     def forward(self, ids):
         T = ids.shape[-1]                        # letters per chunk, 8
         spots = torch.arange(T)                  # 0, 1, 2, ... 7
         x = self.emb(ids) + self.pos(spots)      # who it is + where it is
-        results = []
-        for head in self.heads:
-            results.append(head(x))
-        x = torch.cat(results, dim=-1)
-        x = self.think(x)
+        x = self.block(x)
         return self.out(x)
 
 model = Model()
