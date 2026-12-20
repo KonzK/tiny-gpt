@@ -51,9 +51,9 @@ def get_batch(source):
 class Head(nn.Module):
     def __init__(self):
         super().__init__()
-        self.query = nn.Linear(32, 16, bias = False)
-        self.key = nn.Linear(32, 16, bias = False)
-        self.value = nn.Linear(32, 16, bias = False)
+        self.query = nn.Linear(32, 8, bias = False)
+        self.key = nn.Linear(32, 8, bias = False)
+        self.value = nn.Linear(32, 8, bias = False)
 
     def forward(self, x):
         T = x.shape[-2]
@@ -62,7 +62,7 @@ class Head(nn.Module):
         says = self.value(x)
 
         allowed = torch.tril(torch.ones(T, T))
-        scores = looking @ have.transpose(-2, -1) / 16**0.5
+        scores = looking @ have.transpose(-2, -1) / 8**0.5
         scores = scores.masked_fill(allowed == 0, float("-inf"))
         weights = torch.softmax(scores, dim = -1) 
 
@@ -76,14 +76,17 @@ class Model(nn.Module):
         super().__init__()
         self.emb = nn.Embedding(vocab_size, 32)
         self.pos = nn.Embedding(block_size, 32)
-        self.head = Head()
-        self.out = nn.Linear(16, vocab_size)
+        self.heads = nn.ModuleList([Head() for i in range(4)])
+        self.out = nn.Linear(32, vocab_size)
 
     def forward(self, ids):
         T = ids.shape[-1]                        # letters per chunk, 8
         spots = torch.arange(T)                  # 0, 1, 2, ... 7
         x = self.emb(ids) + self.pos(spots)      # who it is + where it is
-        x = self.head(x)
+        results = []
+        for head in self.heads:
+            results.append(head(x))
+        x = torch.cat(results, dim=-1)
         return self.out(x)
 
 model = Model()
@@ -98,6 +101,15 @@ for step in range(3001):
     optimizer.step() # single step nudge
     if step % 300 == 0:
         print(step, loss.item())
+
+total = 0
+with torch.no_grad():
+    for i in range(200):
+        x, y = get_batch(val_data) # get a batch from val_data
+        scores = model(x)    # scores, then loss, same as in training
+        loss = F.cross_entropy(scores.view([batch_size*block_size, vocab_size]), y.view(batch_size*block_size))    # add loss.item() to total
+        total += loss.item()
+print("val loss:", total / 200)
 
 # current = 0
 # output = []
