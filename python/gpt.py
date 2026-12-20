@@ -1,6 +1,7 @@
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+import time
 
 # tokenizer
 with open('data/input.txt', 'r', encoding = 'utf-8') as file:
@@ -34,8 +35,12 @@ train_data = data[:n]
 val_data = data[n:]
 
 device = "cuda"
-batch_size = 32
-block_size = 8
+n_embd = 128                      # features per letter
+n_head = 4                       # heads per block
+n_layer = 4                      # how many blocks
+head_size = n_embd // n_head     # 8
+batch_size = 64
+block_size = 128
 vocab_size = len(chars)
 
 
@@ -53,9 +58,9 @@ def get_batch(source):
 class Head(nn.Module):
     def __init__(self):
         super().__init__()
-        self.query = nn.Linear(32, 8, bias = False)
-        self.key = nn.Linear(32, 8, bias = False)
-        self.value = nn.Linear(32, 8, bias = False)
+        self.query = nn.Linear(n_embd, head_size, bias = False)
+        self.key = nn.Linear(n_embd, head_size, bias = False)
+        self.value = nn.Linear(n_embd, head_size, bias = False)
 
     def forward(self, x):
         T = x.shape[-2]
@@ -64,7 +69,7 @@ class Head(nn.Module):
         says = self.value(x)
 
         allowed = torch.tril(torch.ones(T, T, device = x.device))
-        scores = looking @ have.transpose(-2, -1) / 8**0.5
+        scores = looking @ have.transpose(-2, -1) / head_size**0.5
         scores = scores.masked_fill(allowed == 0, float("-inf"))
         weights = torch.softmax(scores, dim = -1) 
 
@@ -74,13 +79,13 @@ class Head(nn.Module):
 class Block(nn.Module):
     def __init__(self):
         super().__init__()
-        self.norm1 = nn.LayerNorm(32)
-        self.norm2 = nn.LayerNorm(32)
-        self.heads = nn.ModuleList([Head() for i in range(4)])
+        self.norm1 = nn.LayerNorm(n_embd)
+        self.norm2 = nn.LayerNorm(n_embd)
+        self.heads = nn.ModuleList([Head() for i in range(n_head)])
         self.think = nn.Sequential(
-            nn.Linear(32, 128),
+            nn.Linear(n_embd, 4 * n_embd),
             nn.ReLU(),
-            nn.Linear(128, 32),
+            nn.Linear(4 * n_embd, n_embd),
         )
     
     def forward(self, x):
@@ -95,11 +100,11 @@ class Block(nn.Module):
 class Model(nn.Module):
     def __init__(self):
         super().__init__()
-        self.norm = nn.LayerNorm(32)
-        self.emb = nn.Embedding(vocab_size, 32)
-        self.pos = nn.Embedding(block_size, 32)
-        self.blocks = nn.Sequential(Block(), Block(), Block())
-        self.out = nn.Linear(32, vocab_size)
+        self.norm = nn.LayerNorm(n_embd)
+        self.emb = nn.Embedding(vocab_size, n_embd)
+        self.pos = nn.Embedding(block_size, n_embd)
+        self.blocks = nn.Sequential(*[Block() for i in range(n_layer)])
+        self.out = nn.Linear(n_embd, vocab_size)
 
     def forward(self, ids):
         T = ids.shape[-1]                           # letters per chunk, 8
@@ -109,8 +114,9 @@ class Model(nn.Module):
         return self.out(self.norm(x))
 
 model = Model().to(device)
-optimizer = torch.optim.AdamW(model.parameters(), lr = 0.003)
+optimizer = torch.optim.AdamW(model.parameters(), lr = 0.001)
 
+start_time = time.time()
 for step in range(3001):
     x, y = get_batch(train_data)
     scores = model(x)
@@ -118,8 +124,12 @@ for step in range(3001):
     optimizer.zero_grad() #clear notes from last time
     loss.backward() # work out which way to nudge each number
     optimizer.step() # single step nudge
+    
     if step % 300 == 0:
-        print(step, loss.item())
+        print(step, loss.item(), f"{time.time() - start_time:.0f}s")
+
+torch.save(model.state_dict(), "data/model.pt")
+print("saved")
 
 total = 0
 with torch.no_grad():
