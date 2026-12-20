@@ -69,19 +69,35 @@ class Head(nn.Module):
         return weights @ says
 
 
-# vocab_size = len(chars)
-# table = nn.Embedding(vocab_size, vocab_size)
-# optimizer = torch.optim.AdamW(table.parameters(), lr = 0.01)
+vocab_size = len(chars)
 
-# for step in range(3001):
-#     x, y = get_batch(train_data)
-#     scores = table(x)
-#     loss = F.cross_entropy(scores.view([batch_size*block_size,vocab_size]), y.view(batch_size*block_size))
-#     optimizer.zero_grad() #clear notes from last time
-#     loss.backward() # work out which way to nudge each number
-#     optimizer.step() # single step nudge
-#     if step % 300 == 0:
-#         print(step, loss.item())
+class Model(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.emb = nn.Embedding(vocab_size, 32)
+        self.pos = nn.Embedding(block_size, 32)
+        self.head = Head()
+        self.out = nn.Linear(16, vocab_size)
+
+    def forward(self, ids):
+        T = ids.shape[-1]                        # letters per chunk, 8
+        spots = torch.arange(T)                  # 0, 1, 2, ... 7
+        x = self.emb(ids) + self.pos(spots)      # who it is + where it is
+        x = self.head(x)
+        return self.out(x)
+
+model = Model()
+optimizer = torch.optim.AdamW(model.parameters(), lr = 0.01)
+
+for step in range(3001):
+    x, y = get_batch(train_data)
+    scores = model(x)
+    loss = F.cross_entropy(scores.view([batch_size*block_size,vocab_size]), y.view(batch_size*block_size))
+    optimizer.zero_grad() #clear notes from last time
+    loss.backward() # work out which way to nudge each number
+    optimizer.step() # single step nudge
+    if step % 300 == 0:
+        print(step, loss.item())
 
 # current = 0
 # output = []
