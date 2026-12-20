@@ -32,7 +32,6 @@ data = torch.tensor(encode(text))
 n = int(0.9 * len(data))
 train_data = data[:n]
 val_data = data[n:]
-# print(len(train_data), len(val_data))
 
 batch_size = 32
 block_size = 8
@@ -106,7 +105,7 @@ class Model(nn.Module):
         return self.out(x)
 
 model = Model()
-optimizer = torch.optim.AdamW(model.parameters(), lr = 0.01)
+optimizer = torch.optim.AdamW(model.parameters(), lr = 0.003)
 
 for step in range(3001):
     x, y = get_batch(train_data)
