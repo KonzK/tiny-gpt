@@ -48,29 +48,50 @@ def get_batch(source):
     y = torch.stack(y)
     return x, y
 
-vocab_size = len(chars)
-table = nn.Embedding(vocab_size, vocab_size)
-optimizer = torch.optim.AdamW(table.parameters(), lr = 0.01)
+class Head(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.query = nn.Linear(32, 16, bias = False)
+        self.key = nn.Linear(32, 16, bias = False)
+        self.value = nn.Linear(32, 16, bias = False)
 
-for step in range(3001):
-    x, y = get_batch(train_data)
-    scores = table(x)
-    loss = F.cross_entropy(scores.view([batch_size*block_size,vocab_size]), y.view(batch_size*block_size))
-    optimizer.zero_grad() #clear notes from last time
-    loss.backward() # work out which way to nudge each number
-    optimizer.step() # single step nudge
-    if step % 300 == 0:
-        print(step, loss.item())
+    def forward(self, x):
+        T = x.shape[-2]
+        looking = self.query(x)
+        have = self.key(x)
+        says = self.value(x)
 
-current = 0
-output = []
+        allowed = torch.tril(torch.ones(T, T))
+        scores = looking @ have.transpose(-2, -1) / 16**0.5
+        scores = scores.masked_fill(allowed == 0, float("-inf"))
+        weights = torch.softmax(scores, dim = -1) 
 
-for i in range(500):
-    scores = table(torch.tensor(current))
-    odds = torch.softmax(scores, dim = 0)
-    random_id = torch.multinomial(odds, 1).item()
-    output.append(random_id)
-    current = random_id
+        return weights @ says
 
-q_odds = torch.softmax(table.weight[char_to_id["q"]], dim = 0)
-print(q_odds[char_to_id["u"]].item())
+
+# vocab_size = len(chars)
+# table = nn.Embedding(vocab_size, vocab_size)
+# optimizer = torch.optim.AdamW(table.parameters(), lr = 0.01)
+
+# for step in range(3001):
+#     x, y = get_batch(train_data)
+#     scores = table(x)
+#     loss = F.cross_entropy(scores.view([batch_size*block_size,vocab_size]), y.view(batch_size*block_size))
+#     optimizer.zero_grad() #clear notes from last time
+#     loss.backward() # work out which way to nudge each number
+#     optimizer.step() # single step nudge
+#     if step % 300 == 0:
+#         print(step, loss.item())
+
+# current = 0
+# output = []
+
+# for i in range(500):
+#     scores = table(torch.tensor(current))
+#     odds = torch.softmax(scores, dim = 0)
+#     random_id = torch.multinomial(odds, 1).item()
+#     output.append(random_id)
+#     current = random_id
+
+# q_odds = torch.softmax(table.weight[char_to_id["q"]], dim = 0)
+# print(q_odds[char_to_id["u"]].item())
