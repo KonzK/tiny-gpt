@@ -123,3 +123,15 @@ print("val loss:", total / 200)
 
 # q_odds = torch.softmax(table.weight[char_to_id["q"]], dim = 0)
 # print(q_odds[char_to_id["u"]].item())
+
+output = [0]      # start with a line break
+
+for i in range(500):
+    recent = torch.tensor(output[-block_size:])   # up to the last 8 IDs
+    scores = model(recent)                        # one row of 65 per letter
+    scores = scores[-1]                              # keep only the last row
+    odds = torch.softmax(scores, dim = -1)
+    random_id = torch.multinomial(odds, 1).item()
+    output.append(random_id)  # softmax, multinomial and append, same as your old loop
+
+print(decode(output))
