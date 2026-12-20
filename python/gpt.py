@@ -77,6 +77,11 @@ class Model(nn.Module):
         self.emb = nn.Embedding(vocab_size, 32)
         self.pos = nn.Embedding(block_size, 32)
         self.heads = nn.ModuleList([Head() for i in range(4)])
+        self.think = nn.Sequential(
+            nn.Linear(32, 128),
+            nn.ReLU(),
+            nn.Linear(128, 32),
+        )
         self.out = nn.Linear(32, vocab_size)
 
     def forward(self, ids):
@@ -87,6 +92,7 @@ class Model(nn.Module):
         for head in self.heads:
             results.append(head(x))
         x = torch.cat(results, dim=-1)
+        x = self.think(x)
         return self.out(x)
 
 model = Model()
