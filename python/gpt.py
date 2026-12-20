@@ -85,8 +85,8 @@ class Block(nn.Module):
         results = []
         for head in self.heads:
             results.append(head(x))
-        x = torch.cat(results, dim=-1)
-        x = self.think(x)
+        x = x + torch.cat(results, dim = -1)
+        x = x + self.think(x)
         return x
 
 
@@ -95,14 +95,14 @@ class Model(nn.Module):
         super().__init__()
         self.emb = nn.Embedding(vocab_size, 32)
         self.pos = nn.Embedding(block_size, 32)
-        self.block = Block()
+        self.blocks = nn.Sequential(Block(), Block(), Block())
         self.out = nn.Linear(32, vocab_size)
 
     def forward(self, ids):
         T = ids.shape[-1]                        # letters per chunk, 8
         spots = torch.arange(T)                  # 0, 1, 2, ... 7
         x = self.emb(ids) + self.pos(spots)      # who it is + where it is
-        x = self.block(x)
+        x = self.blocks(x)
         return self.out(x)
 
 model = Model()
